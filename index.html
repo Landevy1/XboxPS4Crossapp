@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xbox & PS5 Cross-Play Hub</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f1117; color: #f3f4f6; padding: 16px; margin: 0; }
+    h2 { margin: 0 0 12px; font-size: 20px; display: flex; align-items: center; justify-content: space-between; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #6b7280; display: inline-block; }
+    .status-dot.live { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .card { background: #1a1d27; padding: 14px; border-radius: 12px; margin-bottom: 14px; border: 1px solid #2a2f3d; }
+    label { font-size: 12px; color: #9ca3af; display: block; margin-top: 8px; }
+    select, input, button { width: 100%; padding: 11px; margin-top: 6px; border-radius: 8px; border: none; font-size: 15px; box-sizing: border-box; }
+    select, input { background: #252a38; color: #fff; border: 1px solid #374151; }
+    button { font-weight: 700; cursor: pointer; transition: opacity 0.15s; }
+    button:active { opacity: 0.8; }
+    .btn-xbox { background: #107c10; color: #fff; }
+    .btn-psn { background: #00439c; color: #fff; }
+    .btn-psn-outline { background: #1e293b; color: #60a5fa; border: 1px solid #2563eb; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .row { display: flex; gap: 8px; }
+    .row button { flex: 1; }
+    .banner { background: #422006; border: 1px solid #f59e0b; color: #fcd34d; padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; display: none; }
+    .member-item { display: flex; align-items: center; justify-content: space-between; background: #252a38; padding: 10px 12px; border-radius: 8px; margin-top: 8px; }
+    .badge { font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 5px; text-transform: uppercase; margin-right: 6px; }
+    .badge-xbox { background: #107c10; color: #fff; }
+    .badge-psn { background: #00439c; color: #fff; }
+    .badge-host { background: #f59e0b; color: #111827; }
+    pre { background: #090a0f; padding: 10px; border-radius: 8px; font-size: 12px; color: #4ade80; white-space: pre-wrap; margin: 0; max-height: 140px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <h2>
+    <span>Xbox & PS5 Live Hub</span>
+    <span id="wsDot" class="status-dot" title="WebSocket Status"></span>
+  </h2>
+
+  <div id="migrationBanner" class="banner"></div>
+
+  <div class="card">
+    <label>Server URL (Local or AWS App Runner HTTPS)</label>
+    <input id="serverUrl" value="http://127.0.0.1:8080" />
+
+    <label>Console Identity</label>
+    <select id="platform">
+      <option value="psn">PlayStation 5 / PS4</option>
+      <option value="xbox">Xbox Series X|S / Xbox One</option>
+    </select>
+    <input id="displayName" placeholder="Gamertag or PSN Online ID" value="PS5_PlayerOne" />
+    <button class="btn-psn" onclick="authenticate()">1. Sign In &amp; Get Session Token</button>
+    <button class="btn-psn-outline" onclick="openPsnPortal()">Manage PlayStation Account (PSN)</button>
+  </div>
+
+  <div class="card">
+    <label>Room ID &amp; Cross-Play Policy</label>
+    <input id="roomId" value="WATCH_PARTY_01" />
+    <div class="row">
+      <button class="btn-xbox" onclick="createRoom()">2. Create Room</button>
+      <button class="btn-psn" onclick="joinRoom()">3. Join Room</button>
+    </div>
+    <button class="btn-danger" onclick="leaveRoom()">Leave / Trigger Host Migration</button>
+  </div>
+
+  <div class="card">
+    <label>Console Stream &amp; Cloud Launchers (Socket Synced)</label>
+    <div class="row">
+      <button class="btn-psn" onclick="launchConsoleStream('ps5')">Launch PS5 Remote Play</button>
+      <button class="btn-xbox" onclick="launchConsoleStream('xbox')">Launch Xbox Cloud</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Live Room Roster (Real-Time WebSocket Sync)</label>
+    <div id="rosterContainer" style="font-size: 13px; color: #9ca3af; margin-top: 6px;">
+      No active room connected.
+    </div>
+  </div>
+
+  <pre id="output">Ready...</pre>
+
+  <script>
+    let currentToken = "";
+    let lastHostSession = "";
+    let ws = null;
+
+    const log = (msg) => {
+      document.getElementById("output").textContent = typeof msg === "string" ? msg : JSON.stringify(msg, null, 2);
+    };
+
+    function showBanner(text) {
+      const b = document.getElementById("migrationBanner");
+      b.textContent = text;
+      b.style.display = "block";
+      setTimeout(() => { b.style.display = "none"; }, 6000);
+    }
+
+    function connectWebSocket(roomId) {
+      if (ws) ws.close();
+      const base = document.getElementById("serverUrl").value.replace(/\/$/, "");
+      const wsUrl = base.replace(/^http/, "ws") + `/ws/${encodeURIComponent(roomId)}`;
+
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => document.getElementById("wsDot").classList.add("live");
+      ws.onclose = () => document.getElementById("wsDot").classList.remove("live");
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.event === "launch_session") {
+          showBanner(`🎮 ${data.player} launched ${data.target.toUpperCase()} stream!`);
+          log(data);
+        } else {
+          renderRoster(data);
+        }
+      };
+    }
+
+    function renderRoster(snapshot) {
+      const container = document.getElementById("rosterContainer");
+      if (snapshot.event === "room_closed" || !snapshot.members || snapshot.members.length === 0) {
+        container.innerHTML = "Room closed or empty.";
+        lastHostSession = "";
+        return;
+      }
+
+      if (lastHostSession && lastHostSession !== snapshot.host_session) {
+        const newHost = snapshot.members.find(m => m.is_host);
+        if (newHost) {
+          showBanner(`⚡ Host Migrated to ${newHost.display_name} (${newHost.platform.toUpperCase()})!`);
+        }
+      }
+      lastHostSession = snapshot.host_session;
+
+      container.innerHTML = snapshot.members.map(m => `
+        <div class="member-item">
+          <div>
+            <span class="badge ${m.platform === 'xbox' ? 'badge-xbox' : 'badge-psn'}">${m.platform}</span>
+            <strong>${m.display_name}</strong>
+          </div>
+          <div>
+            ${m.is_host ? '<span class="badge badge-host">HOST</span>' : ''}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openPsnPortal() {
+      window.open("https://playstation.com", "_blank");
+    }
+
+    function launchConsoleStream(target) {
+      const player = document.getElementById("displayName").value || "Player";
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          event: "launch_session",
+          player: player,
+          target: target
+        }));
+      }
+
+      if (target === "ps5") {
+        log("Broadcasting PS5 launch over WebSocket & opening PS Remote Play...");
+        window.location.href = "psremoteplay://";
+      } else {
+        log("Broadcasting Xbox Cloud launch over WebSocket & opening Xbox Cloud Gaming...");
+        window.open("https://xbox.com", "_blank");
+      }
+    }
+
+    async function callApi(path, body, useAuth = false) {
+      const base = document.getElementById("serverUrl").value.replace(/\/$/, "");
+      const headers = { "Content-Type": "application/json" };
+      if (useAuth) headers["Authorization"] = currentToken;
+
+      try {
+        const res = await fetch(`${base}${path}`, {
+          method: "POST",
+          headers,
+          body: body ? JSON.stringify(body) : undefined
+        });
+        const data = await res.json();
+        log(data);
+        if (data.snapshot) renderRoster(data.snapshot);
+        return data;
+      } catch (err) {
+        log(`Error: ${err.message}`);
+      }
+    }
+
+    async function authenticate() {
+      const data = await callApi("/auth/exchange", {
+        platform: document.getElementById("platform").value,
+        platform_token: "console_token_" + Date.now(),
+        display_name: document.getElementById("displayName").value
+      });
+      if (data && data.session_token) currentToken = data.session_token;
+    }
+
+    async function createRoom() {
+      const roomId = document.getElementById("roomId").value.trim();
+      const data = await callApi("/rooms/create", {
+        room_id: roomId,
+        allow_crossplay: true
+      }, true);
+      if (data && data.status === "created") connectWebSocket(roomId);
+    }
+
+    async function joinRoom() {
+      const roomId = document.getElementById("roomId").value.trim();
+      const data = await callApi("/rooms/join", {
+        room_id: roomId,
+        is_cross_network_client: true
+      }, true);
+      if (data && data.status === "joined") connectWebSocket(roomId);
+    }
+
+    async function leaveRoom() {
+      const roomId = document.getElementById("roomId").value.trim();
+      await callApi(`/rooms/${encodeURIComponent(roomId)}/leave`, null, true);
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      renderRoster({ event: "room_closed", members: [] });
+    }
+  </script>
+</body>
+</html>

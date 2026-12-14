@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSn00bSDK — Open Source PlayStation Homebrew SDK</title>
+<style>
+  :root { --bg:#0f1117; --surface:#181b24; --surface-hover:#1f2330; --border:#2a2f3d; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ps-blue:#006fcd; --ps-red:#df0024; --ps-yellow:#f3c300; --ps-green:#00ab9f; --code-bg:#0b0d12; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background-color:var(--bg); color:var(--text); line-height:1.65; padding-bottom:4rem; }
+  header { background:linear-gradient(135deg,#131722 0%,#1a2030 100%); border-bottom:1px solid var(--border); padding:3.5rem 1.5rem 3rem; text-align:center; }
+  .ps-shapes { display:flex; justify-content:center; gap:12px; margin-bottom:1rem; font-size:1.25rem; font-weight:bold; }
+  .shape-t { color:var(--ps-green); } .shape-c { color:var(--ps-red); } .shape-x { color:var(--ps-blue); } .shape-s { color:#e879f9; }
+  header h1 { font-size:2.5rem; font-weight:800; letter-spacing:-0.02em; margin-bottom:.75rem; color:#fff; }
+  header p { max-width:720px; margin:0 auto; color:var(--muted); font-size:1.1rem; }
+  nav { background-color:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; padding:.75rem 1rem; display:flex; justify-content:center; flex-wrap:wrap; gap:1.5rem; }
+  nav a { color:var(--muted); text-decoration:none; font-size:.9rem; font-weight:600; transition:color .15s; } nav a:hover { color:var(--accent); }
+  main { max-width:960px; margin:2.5rem auto 0; padding:0 1.5rem; } section { margin-bottom:3rem; }
+  h2 { font-size:1.5rem; font-weight:700; color:#fff; margin-bottom:1rem; padding-bottom:.5rem; border-bottom:1px solid var(--border); }
+  p { margin-bottom:1rem; }
+  .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1rem; margin-top:1rem; }
+  .card { background-color:var(--surface); border:1px solid var(--border); border-radius:8px; padding:1.25rem; }
+  .card h3 { font-size:1.05rem; color:var(--accent); margin-bottom:.5rem; } .card p { font-size:.95rem; color:var(--text); margin-bottom:0; }
+  .notice { background-color:rgba(56,189,248,.08); border-left:4px solid var(--accent); padding:1rem 1.25rem; border-radius:0 6px 6px 0; margin:1.25rem 0; font-size:.95rem; }
+  .warning { background-color:rgba(243,195,0,.08); border-left:4px solid var(--ps-yellow); padding:1rem 1.25rem; border-radius:0 6px 6px 0; margin:1.25rem 0; font-size:.95rem; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; background-color:var(--code-bg); padding:.15rem .4rem; border-radius:4px; font-size:.88em; color:#7dd3fc; }
+  ol,ul { margin-left:1.5rem; margin-bottom:1rem; } li { margin-bottom:.5rem; }
+  table { width:100%; border-collapse:collapse; margin-top:1rem; background-color:var(--surface); border-radius:8px; overflow:hidden; border:1px solid var(--border); }
+  th,td { text-align:left; padding:.85rem 1rem; border-bottom:1px solid var(--border); font-size:.95rem; }
+  th { background-color:#13161f; color:#fff; font-weight:600; } tr:last-child td { border-bottom:none; }
+  footer { max-width:960px; margin:3rem auto 0; padding:1.5rem; border-top:1px solid var(--border); text-align:center; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="ps-shapes"><span class="shape-t">&#9651;</span><span class="shape-c">&#9711;</span><span class="shape-x">&#10005;</span><span class="shape-s">&#9633;</span></div>
+  <h1>PSn00bSDK</h1>
+  <p>An open-source C/C++ homebrew software development kit for the original Sony PlayStation, providing hardware abstraction, a GCC MIPS toolchain, and asset utilities.</p>
+</header>
+<nav>
+  <a href="#overview">Overview</a><a href="#features">Features</a><a href="#setup">Obtaining &amp; Setup</a><a href="#tutorials">Tutorials &amp; Examples</a><a href="#todo">To-Do List</a><a href="#credits">Credits &amp; References</a>
+</nav>
+<main>
+  <section id="overview">
+    <h2>Overview</h2>
+    <p><strong>PSn00bSDK</strong> consists of a C/C++ compiler toolchain and a set of libraries that provide a clean layer of abstraction over the raw PlayStation hardware to make game and application development easier. Alongside the libraries, it provides a CMake-based build system, a CD-ROM image packing tool (<code>mkpsxiso</code>), and asset conversion utilities.</p>
+    <p>At the heart of the SDK is <code>libpsn00b</code>, which implements most of the core low-level functionality of the official Sony SDK plus several modern extensions. Most basic APIs commonly used by homebrew apps and games built with the official SDK are available, making PSn00bSDK a strong starting point for porting existing codebases away from proprietary Sony tools.</p>
+    <div class="notice"><strong>Compatibility Note:</strong> While PSn00bSDK's API is largely compatible with the official Sony SDK, it is not meant to be a 1:1 drop-in replacement. Reimplementing the entire official SDK would be a massive undertaking, and many of its higher-level libraries are inefficient, clunky, or provide little value.</div>
+  </section>
+  <section id="features">
+    <h2>Currently Supported Features</h2>
+    <div class="card-grid">
+      <div class="card"><h3>GPU &amp; Video</h3><p>Full support for all primitive types (lines, polygons, sprites), both NTSC and PAL video modes, and DMA transfers managed via an extensible software-driven command queue.</p></div>
+      <div class="card"><h3>GTE (3D Math)</h3><p>Rotation, translation, perspective correction, and lighting via C/assembly GTE macros and fast matrix/vector helpers. Uses 100% fixed-point integer math—not a single float.</p></div>
+      <div class="card"><h3>CD-ROM &amp; ISO9660</h3><p>Asynchronous reading, CD-DA and XA-ADPCM audio playback, built-in ISO9660 parser with no file count limit, multi-session disc support, and region-check bypassing on supported consoles.</p></div>
+      <div class="card"><h3>MDEC Video</h3><p>Full hardware-accelerated lossy image decompression and full-motion video (FMV) playback.</p></div>
+      <div class="card"><h3>Interrupts &amp; BIOS</h3><p>BIOS-based interrupt dispatch system allowing custom callbacks for all IRQs and DMA channels while preserving full compatibility with BIOS functions.</p></div>
+      <div class="card"><h3>Controllers &amp; Serial I/O</h3><p>Basic controller input via the BIOS (with optional limited manual polling), plus complete buffered Serial I/O with hardware flow control and console stdio redirection.</p></div>
+      <div class="card"><h3>Dynamic Linking</h3><p>Experimental runtime dynamic linking, including function and variable introspection by loading a map file generated at build time.</p></div>
+      <div class="card"><h3>Arcade Hardware</h3><p>Preliminary, limited support for Konami System 573 PlayStation-based arcade hardware.</p></div>
+    </div>
+  </section>
+  <section id="setup">
+    <h2>Obtaining &amp; Installing PSn00bSDK</h2>
+    <p>Prebuilt packages for <strong>Windows</strong> and <strong>Linux</strong> are available on the releases page. These archives include the libraries, a copy of the GCC MIPS toolchain, command-line tools, examples, and documentation.</p>
+    <ol><li><strong>Install CMake:</strong> CMake is not bundled in the release archive and must be installed separately via the official CMake website, MSYS2 (on Windows), or your Linux distribution's package manager.</li><li><strong>Extract the SDK:</strong> Unpack the prebuilt PSn00bSDK archive into any directory on your system.</li><li><strong>Configure PATH:</strong> Add the extracted SDK's <code>bin</code> subfolder to your system's <code>PATH</code> environment variable.</li><li><strong>Start a Project:</strong> Copy <code>share/psn00bsdk/template</code> as a barebones starter project. Refer to <code>installation.md</code> for detailed setup instructions or steps to build the SDK from source.</li></ol>
+  </section>
+  <section id="tutorials">
+    <h2>Tutorials &amp; Examples</h2>
+    <p>The <code>examples</code> directory contains several sample programs demonstrating different parts of the SDK (primarily graphics), including the full source code for <code>n00bdemo</code>. Community-contributed example programs are welcome.</p>
+    <p><em>Note on older tutorials:</em> Lameguy's PlayStation Programming Tutorial Series was written for older versions of PSn00bSDK and is now outdated, though it remains useful as a general introduction to PlayStation hardware and the basics of the graphics and controller APIs.</p>
+  </section>
+  <section id="todo">
+    <h2>Roadmap &amp; To-Do List</h2>
+    <div class="warning"><strong>Legal Status Notice:</strong> Parts of <code>libpsxgte</code> assembly functions were lifted as-is from Sony libraries and need to be rewritten from scratch. Because of this, PSn00bSDK remains in a legal gray area until the clean-room rewrite is completed.</div>
+    <table><thead><tr><th>Component</th><th>Planned Improvements</th></tr></thead><tbody>
+      <tr><td><code>libpsxgte</code></td><td>Rewrite all assembly functions from scratch to remove legacy Sony code.</td></tr>
+      <tr><td><code>libpsxspu</code></td><td>Add a MIDI sequencer (similar to the official SDK) and build a proper audio streaming API.</td></tr>
+      <tr><td><code>libpsxcd</code></td><td>Implement a command queue mechanism for CD-ROM operations.</td></tr>
+      <tr><td><code>libpsxpress</code></td><td>Add an API for runtime SPU-ADPCM audio encoding.</td></tr>
+      <tr><td><code>libc</code></td><td>Improve memory allocation with multiple allocators, optimize string functions, and add helpers to manage swapping between main RAM and VRAM/SPU RAM.</td></tr>
+      <tr><td>Peripherals &amp; Arcade</td><td>Build standalone controller and memory card APIs independent of the BIOS driver, plus a potential IDE/ATAPI drive library for arcade hardware development.</td></tr>
+    </tbody></table>
+  </section>
+  <section id="credits">
+    <h2>Credits &amp; References</h2>
+    <div class="card-grid">
+      <div class="card"><h3>Authors &amp; Contributors</h3><ul><li><strong>Main Developers:</strong> Lameguy64 (John "Lameguy" Wilbert Villamor), spicyjpeg</li><li><strong>Tools (<code>mkpsxiso</code> / <code>dumpsxiso</code>):</strong> Silent, G4Vi, Chromaryu</li><li><strong>Honorable Mentions:</strong> Soapy (original <code>inline_c.h</code> GTE macros), ijacquez (C++ support), Nicolas Noble (<code>pcsx-redux</code> &amp; OpenBIOS)</li></ul></div>
+      <div class="card"><h3>Technical References</h3><ul><li>Martin Korth's <code>psx-spx</code> specification and the community-maintained edition</li><li>MIPS and System V ABI specifications (used for the dynamic linker)</li><li>Tails92's <code>PSXSDK</code> project (referenced during PSn00bSDK's early development)</li></ul></div>
+    </div>
+  </section>
+</main>
+<footer>PSn00bSDK Documentation Overview &bull; Open Source PlayStation Homebrew Development Kit</footer>
+</body>
+</html>
